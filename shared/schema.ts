@@ -190,6 +190,10 @@ export const budgets = pgTable("budgets", {
   line5NfJornalSent: boolean("line5_nf_jornal_sent").default(false),
   line5NfClienteSent: boolean("line5_nf_cliente_sent").default(false),
 
+// Controle de NF exclusiva para Diagramação (Publidias)
+  diagNfNumber: text("diag_nf_number"),
+  diagNfClienteSent: boolean("diag_nf_cliente_sent").default(false),
+  
   // Metadados
   createdBy: varchar("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
