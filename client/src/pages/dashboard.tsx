@@ -359,6 +359,150 @@ function OrcamentosPanel() {
   );
 }
 
+// Helper para desdobrar cada linha marcada de um orçamento aprovado + Diagramação
+interface BudgetItemRow {
+  budget: Budget;
+  lineNum: 0 | 1 | 2 | 3 | 4 | 5; // 0 = Diagramação (Agência Publidias)
+  rowKey: string;
+  jornal: string;
+  valorItem: number;
+  jornalConfirmed: boolean;
+  nfNumber: string | null;
+  nfJornalSent: boolean;
+  nfClienteSent: boolean;
+}
+
+function getApprovedBudgetItems(budgets: Budget[]): BudgetItemRow[] {
+  const items: BudgetItemRow[] = [];
+
+  for (const b of budgets) {
+    if (!b.approved) continue;
+
+    const rawLines: Array<{
+      lineNum: 1 | 2 | 3 | 4 | 5;
+      jornal: string | null;
+      valorCmCol: string | null;
+      formato: string | null;
+      incluir: boolean | null;
+      jornalConfirmed: boolean | null;
+      nfNumber: string | null;
+      nfJornalSent: boolean | null;
+      nfClienteSent: boolean | null;
+    }> = [
+      {
+        lineNum: 1,
+        jornal: b.line1Jornal,
+        valorCmCol: b.line1ValorCmCol,
+        formato: b.line1Formato,
+        incluir: b.line1IncluirTotal,
+        jornalConfirmed: b.line1JornalConfirmed,
+        nfNumber: b.line1NfNumber,
+        nfJornalSent: b.line1NfJornalSent,
+        nfClienteSent: b.line1NfClienteSent,
+      },
+      {
+        lineNum: 2,
+        jornal: b.line2Jornal,
+        valorCmCol: b.line2ValorCmCol,
+        formato: b.line2Formato,
+        incluir: b.line2IncluirTotal,
+        jornalConfirmed: b.line2JornalConfirmed,
+        nfNumber: b.line2NfNumber,
+        nfJornalSent: b.line2NfJornalSent,
+        nfClienteSent: b.line2NfClienteSent,
+      },
+      {
+        lineNum: 3,
+        jornal: b.line3Jornal,
+        valorCmCol: b.line3ValorCmCol,
+        formato: b.line3Formato,
+        incluir: b.line3IncluirTotal,
+        jornalConfirmed: b.line3JornalConfirmed,
+        nfNumber: b.line3NfNumber,
+        nfJornalSent: b.line3NfJornalSent,
+        nfClienteSent: b.line3NfClienteSent,
+      },
+      {
+        lineNum: 4,
+        jornal: b.line4Jornal,
+        valorCmCol: b.line4ValorCmCol,
+        formato: b.line4Formato,
+        incluir: b.line4IncluirTotal,
+        jornalConfirmed: b.line4JornalConfirmed,
+        nfNumber: b.line4NfNumber,
+        nfJornalSent: b.line4NfJornalSent,
+        nfClienteSent: b.line4NfClienteSent,
+      },
+      {
+        lineNum: 5,
+        jornal: b.line5Jornal,
+        valorCmCol: b.line5ValorCmCol,
+        formato: b.line5Formato,
+        incluir: b.line5IncluirTotal,
+        jornalConfirmed: b.line5JornalConfirmed,
+        nfNumber: b.line5NfNumber,
+        nfJornalSent: b.line5NfJornalSent,
+        nfClienteSent: b.line5NfClienteSent,
+      },
+    ];
+
+    const activeLines = rawLines.filter((l) => l.incluir && l.jornal);
+    const diag = parseFloat(String(b.diagramacao || "0")) || 0;
+
+    if (activeLines.length > 0) {
+      activeLines.forEach((l) => {
+        const unit = parseFloat(String(l.valorCmCol || "0")) || 0;
+        const fmt = parseFloat(String(l.formato || "0")) || 0;
+        const valorItem = unit * fmt;
+
+        items.push({
+          budget: b,
+          lineNum: l.lineNum,
+          rowKey: `${b.id}-line${l.lineNum}`,
+          jornal: l.jornal || "—",
+          valorItem,
+          jornalConfirmed: Boolean(l.jornalConfirmed),
+          nfNumber: l.nfNumber ?? null,
+          nfJornalSent: Boolean(l.nfJornalSent),
+          nfClienteSent: Boolean(l.nfClienteSent),
+        });
+      });
+    } else {
+      const fallbackJornal =
+        b.line1Jornal || b.line2Jornal || b.line3Jornal || b.line4Jornal || b.line5Jornal || "—";
+      const totalSemDiag = Math.max(0, (parseFloat(String(b.valorTotal || "0")) || 0) - diag);
+      items.push({
+        budget: b,
+        lineNum: 1,
+        rowKey: `${b.id}-line1`,
+        jornal: fallbackJornal,
+        valorItem: totalSemDiag,
+        jornalConfirmed: Boolean(b.line1JornalConfirmed ?? b.jornalConfirmed),
+        nfNumber: b.line1NfNumber ?? b.nfNumber ?? null,
+        nfJornalSent: Boolean(b.line1NfJornalSent ?? b.nfJornalSent),
+        nfClienteSent: Boolean(b.line1NfClienteSent ?? b.nfClienteSent),
+      });
+    }
+
+    // Se houver Diagramação (> 0), gera linha exclusiva de NF para a Agência Publidias
+    if (diag > 0) {
+      items.push({
+        budget: b,
+        lineNum: 0,
+        rowKey: `${b.id}-diag`,
+        jornal: "Diagramação (Publidias)",
+        valorItem: diag,
+        jornalConfirmed: true, // Pula Autorizações e vai direto para Notas Fiscais
+        nfNumber: (b as any).diagNfNumber ?? null,
+        nfJornalSent: true, // Não há envio para jornal externo
+        nfClienteSent: Boolean((b as any).diagNfClienteSent),
+      });
+    }
+  }
+
+  return items;
+}
+
 // ─── AUTORIZAÇÃO panel ────────────────────────────────────────────────────────
 
 function AutorizacaoPanel() {
@@ -386,8 +530,12 @@ function AutorizacaoPanel() {
   }
 
   const confirmMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await apiRequest("PATCH", `/api/budgets/${id}`, { jornalConfirmed: true });
+    mutationFn: async (item: BudgetItemRow) => {
+      if (item.lineNum === 0) return;
+      const fieldName = `line${item.lineNum}JornalConfirmed`;
+      await apiRequest("PATCH", `/api/budgets/${item.budget.id}`, {
+        [fieldName]: true,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/budgets"] });
@@ -398,8 +546,9 @@ function AutorizacaoPanel() {
     },
   });
 
-  // Mostra apenas orçamentos aprovados ainda não confirmados ao jornal
-  const pendentes = budgets.filter((b) => b.approved && !b.jornalConfirmed);
+  const pendentes = getApprovedBudgetItems(budgets).filter(
+    (item) => item.lineNum !== 0 && !item.jornalConfirmed
+  );
 
   return (
     <Card data-testid="panel-autorizacao">
@@ -423,15 +572,13 @@ function AutorizacaoPanel() {
               ) : pendentes.length === 0 ? (
                 <EmptyRow cols={6} message="Nenhuma autorização pendente de confirmação" />
               ) : (
-                pendentes.map((b) => {
-                  const jornal =
-                    b.line1Jornal || b.line2Jornal || b.line3Jornal ||
-                    b.line4Jornal || b.line5Jornal || "—";
+                pendentes.map((item) => {
+                  const b = item.budget;
                   return (
                     <tr
-                      key={b.id}
+                      key={item.rowKey}
                       className="border-b bg-yellow-100 dark:bg-yellow-900/30"
-                      data-testid={`row-autorizacao-${b.id}`}
+                      data-testid={`row-autorizacao-${item.rowKey}`}
                     >
                       <td className="p-3 text-sm font-mono font-semibold whitespace-nowrap">
                         {String(b.budgetNumber || 0).padStart(5, "0")}
@@ -447,7 +594,7 @@ function AutorizacaoPanel() {
                                 size="icon"
                                 onClick={() => copyCnpj(cnpj)}
                                 title={`Copiar CNPJ: ${cnpj}`}
-                                data-testid={`button-copy-cnpj-${b.id}`}
+                                data-testid={`button-copy-cnpj-${item.rowKey}`}
                               >
                                 <Copy className="h-4 w-4 text-muted-foreground" />
                               </Button>
@@ -455,9 +602,9 @@ function AutorizacaoPanel() {
                           })()}
                         </div>
                       </td>
-                      <td className="p-3 text-sm text-muted-foreground">{jornal}</td>
+                      <td className="p-3 text-sm text-muted-foreground">{item.jornal}</td>
                       <td className="p-3 text-sm font-mono font-semibold whitespace-nowrap">
-                        R$ {formatBRL(b.valorTotal)}
+                        R$ {formatBRL(item.valorItem)}
                       </td>
                       <td className="p-3 text-sm text-muted-foreground whitespace-nowrap">
                         {formatDate(b.date)}
@@ -465,9 +612,9 @@ function AutorizacaoPanel() {
                       <td className="p-3">
                         <Button
                           size="sm"
-                          onClick={() => confirmMutation.mutate(b.id)}
+                          onClick={() => confirmMutation.mutate(item)}
                           disabled={confirmMutation.isPending}
-                          data-testid={`button-confirm-jornal-${b.id}`}
+                          data-testid={`button-confirm-jornal-${item.rowKey}`}
                         >
                           Confirmação Jornal
                         </Button>
@@ -494,10 +641,10 @@ function NotasFiscaisPanel() {
 
   const [nfInputs, setNfInputs] = useState<Record<string, string>>({});
 
-  const pendentes = budgets.filter(
-    (b) =>
-      b.jornalConfirmed === true &&
-      !(b.nfNumber && b.nfJornalSent && b.nfClienteSent),
+  const pendentes = getApprovedBudgetItems(budgets).filter(
+    (item) =>
+      item.jornalConfirmed === true &&
+      !(item.nfNumber && item.nfJornalSent && item.nfClienteSent)
   );
 
   const patchBudget = async (id: string, data: Record<string, unknown>) => {
@@ -505,21 +652,25 @@ function NotasFiscaisPanel() {
     await queryClient.invalidateQueries({ queryKey: ["/api/budgets"] });
   };
 
-  const handleNfBlur = async (b: Budget) => {
-    const val = (nfInputs[b.id] ?? "").trim();
-    if (val === (b.nfNumber ?? "")) return;
+  const handleNfBlur = async (item: BudgetItemRow) => {
+    const val = (nfInputs[item.rowKey] ?? "").trim();
+    if (val === (item.nfNumber ?? "")) return;
     if (!val) return;
-    await patchBudget(b.id, { nfNumber: val });
+    const fieldName = item.lineNum === 0 ? "diagNfNumber" : `line${item.lineNum}NfNumber`;
+    await patchBudget(item.budget.id, { [fieldName]: val });
   };
 
-  const handleJornal = async (b: Budget) => {
-    await patchBudget(b.id, { nfJornalSent: true });
-    toast({ description: "Jornal confirmado." });
+  const handleJornal = async (item: BudgetItemRow) => {
+    if (item.lineNum === 0) return;
+    const fieldName = `line${item.lineNum}NfJornalSent`;
+    await patchBudget(item.budget.id, { [fieldName]: true });
+    toast({ description: `Jornal (${item.jornal}) confirmado.` });
   };
 
-  const handleCliente = async (b: Budget) => {
-    await patchBudget(b.id, { nfClienteSent: true });
-    toast({ description: "Cliente confirmado." });
+  const handleCliente = async (item: BudgetItemRow) => {
+    const fieldName = item.lineNum === 0 ? "diagNfClienteSent" : `line${item.lineNum}NfClienteSent`;
+    await patchBudget(item.budget.id, { [fieldName]: true });
+    toast({ description: `Cliente (${item.jornal}) confirmado.` });
   };
 
   const copyEmail = (email: string | null | undefined) => {
@@ -538,7 +689,7 @@ function NotasFiscaisPanel() {
               <tr className="border-b bg-muted/30">
                 <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Nº Orç.</th>
                 <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Cliente</th>
-                <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Jornal</th>
+                <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Jornal / Serviço</th>
                 <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Valor</th>
                 <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Ações</th>
               </tr>
@@ -549,18 +700,17 @@ function NotasFiscaisPanel() {
               ) : pendentes.length === 0 ? (
                 <EmptyRow cols={5} message="Nenhuma nota fiscal pendente" />
               ) : (
-                pendentes.map((b) => {
-                  const jornal =
-                    b.line1Jornal || b.line2Jornal || b.line3Jornal ||
-                    b.line4Jornal || b.line5Jornal || "—";
-                  const nfVal = nfInputs[b.id] ?? (b.nfNumber ?? "");
-                  const jornalDone = b.nfJornalSent ?? false;
-                  const clienteDone = b.nfClienteSent ?? false;
+                pendentes.map((item) => {
+                  const b = item.budget;
+                  const nfVal = nfInputs[item.rowKey] ?? (item.nfNumber ?? "");
+                  const isDiag = item.lineNum === 0;
+                  const jornalDone = item.nfJornalSent;
+                  const clienteDone = item.nfClienteSent;
                   return (
                     <tr
-                      key={b.id}
+                      key={item.rowKey}
                       className="border-b hover:bg-muted/40"
-                      data-testid={`row-nf-${b.id}`}
+                      data-testid={`row-nf-${item.rowKey}`}
                     >
                       <td className="p-3 text-sm font-mono font-semibold whitespace-nowrap">
                         {String(b.budgetNumber || 0).padStart(5, "0")}
@@ -573,7 +723,7 @@ function NotasFiscaisPanel() {
                               size="icon"
                               variant="ghost"
                               onClick={() => copyEmail(b.clientEmail)}
-                              data-testid={`button-copy-email-nf-${b.id}`}
+                              data-testid={`button-copy-email-nf-${item.rowKey}`}
                               title={`Copiar e-mail: ${b.clientEmail}`}
                             >
                               <Copy className="h-4 w-4 text-muted-foreground" />
@@ -581,9 +731,15 @@ function NotasFiscaisPanel() {
                           )}
                         </div>
                       </td>
-                      <td className="p-3 text-sm text-muted-foreground">{jornal}</td>
+                      <td className="p-3 text-sm text-muted-foreground">
+                        {isDiag ? (
+                          <span className="font-medium text-primary">{item.jornal}</span>
+                        ) : (
+                          item.jornal
+                        )}
+                      </td>
                       <td className="p-3 text-sm font-mono font-semibold whitespace-nowrap">
-                        R$ {formatBRL(b.valorTotal)}
+                        R$ {formatBRL(item.valorItem)}
                       </td>
                       <td className="p-3">
                         <div className="flex items-center gap-2">
@@ -592,27 +748,29 @@ function NotasFiscaisPanel() {
                             placeholder="Nº NF"
                             value={nfVal}
                             onChange={(e) =>
-                              setNfInputs((prev) => ({ ...prev, [b.id]: e.target.value }))
+                              setNfInputs((prev) => ({ ...prev, [item.rowKey]: e.target.value }))
                             }
-                            onBlur={() => handleNfBlur(b)}
-                            data-testid={`input-nf-number-${b.id}`}
+                            onBlur={() => handleNfBlur(item)}
+                            data-testid={`input-nf-number-${item.rowKey}`}
                           />
-                          <Button
-                            size="sm"
-                            variant={jornalDone ? "secondary" : "default"}
-                            disabled={jornalDone}
-                            onClick={() => handleJornal(b)}
-                            data-testid={`button-jornal-${b.id}`}
-                          >
-                            {jornalDone ? <CheckCircle2 className="h-3 w-3 mr-1" /> : null}
-                            Jornal
-                          </Button>
+                          {!isDiag && (
+                            <Button
+                              size="sm"
+                              variant={jornalDone ? "secondary" : "default"}
+                              disabled={jornalDone}
+                              onClick={() => handleJornal(item)}
+                              data-testid={`button-jornal-${item.rowKey}`}
+                            >
+                              {jornalDone ? <CheckCircle2 className="h-3 w-3 mr-1" /> : null}
+                              Jornal
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant={clienteDone ? "secondary" : "default"}
                             disabled={clienteDone}
-                            onClick={() => handleCliente(b)}
-                            data-testid={`button-cliente-${b.id}`}
+                            onClick={() => handleCliente(item)}
+                            data-testid={`button-cliente-${item.rowKey}`}
                           >
                             {clienteDone ? <CheckCircle2 className="h-3 w-3 mr-1" /> : null}
                             Cliente
