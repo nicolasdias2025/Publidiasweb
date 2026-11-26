@@ -163,7 +163,33 @@ export const budgets = pgTable("budgets", {
   nfNumber: text("nf_number"),                              // Número da NF inserido pelo usuário
   nfJornalSent: boolean("nf_jornal_sent").default(false),   // Botão JORNAL clicado
   nfClienteSent: boolean("nf_cliente_sent").default(false), // Botão CLIENTE clicado
-  
+
+  // Controle individual por linha (1 a 5)
+  line1JornalConfirmed: boolean("line1_jornal_confirmed").default(false),
+  line1NfNumber: text("line1_nf_number"),
+  line1NfJornalSent: boolean("line1_nf_jornal_sent").default(false),
+  line1NfClienteSent: boolean("line1_nf_cliente_sent").default(false),
+
+  line2JornalConfirmed: boolean("line2_jornal_confirmed").default(false),
+  line2NfNumber: text("line2_nf_number"),
+  line2NfJornalSent: boolean("line2_nf_jornal_sent").default(false),
+  line2NfClienteSent: boolean("line2_nf_cliente_sent").default(false),
+
+  line3JornalConfirmed: boolean("line3_jornal_confirmed").default(false),
+  line3NfNumber: text("line3_nf_number"),
+  line3NfJornalSent: boolean("line3_nf_jornal_sent").default(false),
+  line3NfClienteSent: boolean("line3_nf_cliente_sent").default(false),
+
+  line4JornalConfirmed: boolean("line4_jornal_confirmed").default(false),
+  line4NfNumber: text("line4_nf_number"),
+  line4NfJornalSent: boolean("line4_nf_jornal_sent").default(false),
+  line4NfClienteSent: boolean("line4_nf_cliente_sent").default(false),
+
+  line5JornalConfirmed: boolean("line5_jornal_confirmed").default(false),
+  line5NfNumber: text("line5_nf_number"),
+  line5NfJornalSent: boolean("line5_nf_jornal_sent").default(false),
+  line5NfClienteSent: boolean("line5_nf_cliente_sent").default(false),
+
   // Metadados
   createdBy: varchar("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
