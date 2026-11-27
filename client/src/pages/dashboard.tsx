@@ -242,7 +242,19 @@ function OrcamentosPanel() {
   const { data: budgets = [], isLoading } = useQuery<Budget[]>({
     queryKey: ["/api/budgets"],
   });
-
+const updateBudgetMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Record<string, any> }) => {
+      const res = await apiRequest("PATCH", `/api/budgets/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/budgets"] });
+      toast({ title: "Data de contato salva!" });
+    },
+    onError: () => {
+      toast({ title: "Erro ao salvar data de contato", variant: "destructive" });
+    },
+  });
   function copyEmail(email: string, name: string) {
     navigator.clipboard.writeText(email).then(() => {
       toast({ title: "E-mail copiado!", description: email });
