@@ -193,6 +193,7 @@ export const budgets = pgTable("budgets", {
 // Controle de NF exclusiva para Diagramação (Publidias)
   diagNfNumber: text("diag_nf_number"),
   diagNfClienteSent: boolean("diag_nf_cliente_sent").default(false),
+  lastContactDate: varchar("last_contact_date", { length: 20 }),
   
   // Metadados
   createdBy: varchar("created_by").notNull().references(() => users.id),
