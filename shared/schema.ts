@@ -120,32 +120,32 @@ export const budgets = pgTable("budgets", {
   
   // Linha 1
   line1Jornal: text("line1_jornal"),
-  line1ValorCmCol: decimal("line1_valor_cm_col", { precision: 10, scale: 2 }),
+  line1ValorCmCol: decimal("line1_valor_cm_col", { precision: 10, scale: 3 }),
   line1Formato: decimal("line1_formato", { precision: 10, scale: 2 }),
   line1IncluirTotal: boolean("line1_incluir_total").default(false),
   
   // Linha 2
   line2Jornal: text("line2_jornal"),
-  line2ValorCmCol: decimal("line2_valor_cm_col", { precision: 10, scale: 2 }),
+  line2ValorCmCol: decimal("line2_valor_cm_col", { precision: 10, scale: 3 }),
   line2Formato: decimal("line2_formato", { precision: 10, scale: 2 }),
   line2IncluirTotal: boolean("line2_incluir_total").default(false),
   
   // Linha 3
   line3Jornal: text("line3_jornal"),
-  line3ValorCmCol: decimal("line3_valor_cm_col", { precision: 10, scale: 2 }),
+  line3ValorCmCol: decimal("line3_valor_cm_col", { precision: 10, scale: 3 }),
   line3Formato: decimal("line3_formato", { precision: 10, scale: 2 }),
   line3IncluirTotal: boolean("line3_incluir_total").default(false),
   
   // Linha 4
   line4Jornal: text("line4_jornal"),
-  line4ValorCmCol: decimal("line4_valor_cm_col", { precision: 10, scale: 2 }),
+  line4ValorCmCol: decimal("line4_valor_cm_col", { precision: 10, scale: 3 }),
   line4Formato: decimal("line4_formato", { precision: 10, scale: 2 }),
   line4IncluirTotal: boolean("line4_incluir_total").default(false),
   
   // Linha 5 - Tabela de Formação de Preço
   line5Jornal: text("line5_jornal"),
-  line5ValorCmCol: decimal("line5_valor_cm_col", { precision: 10, scale: 2 }), // Valor Cliente
-  line5ValorLiquido: decimal("line5_valor_liquido", { precision: 10, scale: 2 }), // Valor Líquido
+  line5ValorCmCol: decimal("line5_valor_cm_col", { precision: 10, scale: 3 }), // Valor Cliente
+  line5ValorLiquido: decimal("line5_valor_liquido", { precision: 10, scale: 3 }), // Valor Líquido
   line5Imposto: decimal("line5_imposto", { precision: 10, scale: 2 }), // Imposto (%)
   line5Formato: decimal("line5_formato", { precision: 10, scale: 2 }),
   line5IncluirTotal: boolean("line5_incluir_total").default(false),
