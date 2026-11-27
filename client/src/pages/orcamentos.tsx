@@ -693,7 +693,7 @@ export default function Orcamentos() {
                           <Input
                             id="line-4-liquido"
                             type="number"
-                            step="0.01"
+                            step="0.001"
                             placeholder="0.00"
                             value={lines[4].valorLiquido || ""}
                             onChange={(e) => handleLineChange(4, 'valorLiquido', e.target.value)}
@@ -705,7 +705,7 @@ export default function Orcamentos() {
                           <Input
                             id="line-4-cliente"
                             type="number"
-                            step="0.01"
+                            step="0.001"
                             placeholder="0.00"
                             value={lines[4].valorCliente || ""}
                             onChange={(e) => handleLineChange(4, 'valorCliente', e.target.value)}
