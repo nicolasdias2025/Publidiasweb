@@ -330,6 +330,7 @@ function OrcamentosPanel() {
               <tr className="border-b bg-muted/30">
                 <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Nº Orç.</th>
                 <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Cliente</th>
+                <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Último Contato</th>
                 <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Valor Total</th>
                 <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Data Orç.</th>
                 <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Data Public.</th>
@@ -338,9 +339,9 @@ function OrcamentosPanel() {
             </thead>
            <tbody>
               {isLoading ? (
-                <EmptyRow cols={6} message="Carregando..." />
+                <EmptyRow cols={7} message="Carregando..." />
               ) : pending.length === 0 ? (
-                <EmptyRow cols={6} message="Nenhum orçamento pendente no momento" />
+                <EmptyRow cols={7} message="Nenhum orçamento pendente no momento" />
               ) : (
                 pending.map((b) => <BudgetRow key={b.id} budget={b} />)
               )}
