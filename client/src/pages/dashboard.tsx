@@ -252,12 +252,6 @@ function OrcamentosPanel() {
   // Only pending (not approved, not rejected)
   const pending = budgets.filter((b) => !b.approved && !(b as any).rejected);
 
-  const group1 = pending.filter((b) => { const d = daysSince(b.createdAt); return d >= 0 && d <= 4; });
-  const group2 = pending.filter((b) => { const d = daysSince(b.createdAt); return d >= 10 && d <= 12; });
-  const group3 = pending.filter((b) => { const d = daysSince(b.createdAt); return d >= 20 && d <= 22; });
-
-  const hasAny = group1.length + group2.length + group3.length > 0;
-
   function BudgetRow({ budget }: { budget: Budget }) {
     const yellow = isTomorrow(budget.date);
     return (
@@ -323,27 +317,13 @@ function OrcamentosPanel() {
                 <th className="text-left p-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Ações</th>
               </tr>
             </thead>
-            <tbody>
+           <tbody>
               {isLoading ? (
                 <EmptyRow cols={6} message="Carregando..." />
-              ) : !hasAny ? (
+              ) : pending.length === 0 ? (
                 <EmptyRow cols={6} message="Nenhum orçamento pendente no momento" />
               ) : (
-                <>
-                  {group1.map((b) => <BudgetRow key={b.id} budget={b} />)}
-                  {group2.length > 0 && (
-                    <>
-                      <SeparatorRow cols={6} label="Reexibição após 10 dias" />
-                      {group2.map((b) => <BudgetRow key={b.id} budget={b} />)}
-                    </>
-                  )}
-                  {group3.length > 0 && (
-                    <>
-                      <SeparatorRow cols={6} label="Reexibição após 20 dias" />
-                      {group3.map((b) => <BudgetRow key={b.id} budget={b} />)}
-                    </>
-                  )}
-                </>
+                pending.map((b) => <BudgetRow key={b.id} budget={b} />)
               )}
             </tbody>
           </table>
