@@ -304,7 +304,7 @@ const updateBudgetMutation = useMutation({
             type="date"
             value={contactDate}
             onChange={(e) => handleDateChange(e.target.value)}
-            className="h-8 w-[140px] text-xs"
+            className="h-8 w-[140px] text-xs bg-yellow-100 border-yellow-400 font-medium dark:bg-yellow-900/40 dark:border-yellow-700"
             data-testid={`input-last-contact-${budget.id}`}
           />
         </td>
