@@ -254,6 +254,16 @@ function OrcamentosPanel() {
 
   function BudgetRow({ budget }: { budget: Budget }) {
     const yellow = isTomorrow(budget.date);
+    const [contactDate, setContactDate] = useState((budget as any).lastContactDate || "");
+
+    const handleDateChange = (newDate: string) => {
+      setContactDate(newDate);
+      updateBudgetMutation.mutate({
+        id: budget.id,
+        data: { lastContactDate: newDate || null } as any,
+      });
+    };
+
     return (
       <tr
         key={budget.id}
@@ -276,6 +286,15 @@ function OrcamentosPanel() {
               <Copy className="h-4 w-4 text-muted-foreground" />
             </Button>
           </div>
+        </td>
+        <td className="p-3 text-sm whitespace-nowrap">
+          <Input
+            type="date"
+            value={contactDate}
+            onChange={(e) => handleDateChange(e.target.value)}
+            className="h-8 w-[140px] text-xs"
+            data-testid={`input-last-contact-${budget.id}`}
+          />
         </td>
         <td className="p-3 text-sm font-mono font-semibold whitespace-nowrap">
           R$ {formatBRL(budget.valorTotal)}
