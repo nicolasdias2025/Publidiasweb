@@ -1279,11 +1279,21 @@ function EnviosMatrixTab() {
       const months = Array.from({ length: 12 }, (_, idx) => idx + 1);
       const responses = await Promise.all(
         months.map(async (m) => {
-          const res = await fetch(`/api/marketing/activities/${selectedYear}/${m}`, {
-            credentials: "include",
-          });
-          if (!res.ok) return [];
-          return (await res.json()) as MarketingActivity[];
+          try {
+            let res = await fetch(`/api/marketing/activities?year=${selectedYear}&month=${m}`, {
+              credentials: "include",
+            });
+            if (!res.ok) {
+              res = await fetch(`/api/marketing/activities/${selectedYear}/${m}`, {
+                credentials: "include",
+              });
+            }
+            if (!res.ok) return [];
+            const data = await res.json();
+            return Array.isArray(data) ? data : [];
+          } catch {
+            return [];
+          }
         })
       );
       return responses.flat();
@@ -1321,7 +1331,7 @@ function EnviosMatrixTab() {
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   })();
 
-  const yearsOptions = [currentYear - 1, currentYear, currentYear + 1];
+  const yearsOptions = [2026, 2027, 2028];
 
   return (
     <Card data-testid="panel-tabela-envios">
