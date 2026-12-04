@@ -1280,21 +1280,7 @@ function EnviosMatrixTab() {
       const responses = await Promise.all(
         months.map(async (m) => {
           try {
-            // 1. Tenta o formato com barra (/api/marketing/activities/2026/10)
-            let res = await fetch(`/api/marketing/activities/${selectedYear}/${m}`, {
-              credentials: "include",
-            });
-            let contentType = res.headers.get("content-type") || "";
-
-            // 2. Se não retornou JSON, tenta com query string (?year=2026&month=10)
-            if (!res.ok || !contentType.includes("application/json")) {
-              res = await fetch(`/api/marketing/activities?year=${selectedYear}&month=${m}`, {
-                credentials: "include",
-              });
-              contentType = res.headers.get("content-type") || "";
-            }
-
-            if (!res.ok || !contentType.includes("application/json")) return [];
+            const res = await apiRequest("GET", `/api/marketing/activities/${selectedYear}/${m}`);
             const data = await res.json();
             return Array.isArray(data) ? data : [];
           } catch {
