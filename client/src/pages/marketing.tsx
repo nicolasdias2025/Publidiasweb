@@ -92,13 +92,22 @@ export default function Marketing() {
           onClick={() => setActiveTab("conteudo")}
           data-testid="tab-conteudo"
         >
-          <FileText className="h-4 w-4 mr-2" />
+         <FileText className="h-4 w-4 mr-2" />
           Central de Conteúdo
+        </Button>
+        <Button
+          variant={activeTab === "dados" ? "default" : "outline"}
+          onClick={() => setActiveTab("dados")}
+          data-testid="tab-dados"
+        >
+          <BarChart3 className="h-4 w-4 mr-2" />
+          Tabela de Envios
         </Button>
       </div>
 
       {activeTab === "calendario" && <CalendarTab />}
       {activeTab === "conteudo" && <ContentTab />}
+      {activeTab === "dados" && <EnviosMatrixTab />}
     </div>
   );
 }
@@ -1227,5 +1236,196 @@ function DataTab() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+const MONTHS_HEADER = [
+  "JANEIRO",
+  "FEVEREIRO",
+  "MARÇO",
+  "ABRIL",
+  "MAIO",
+  "JUNHO",
+  "JULHO",
+  "AGOSTO",
+  "SETEMBRO",
+  "OUTUBRO",
+  "NOVEMBRO",
+  "DEZEMBRO",
+];
+
+function formatDateBrWithoutTz(dateInput: string | Date): string {
+  const str = typeof dateInput === "string" ? dateInput : dateInput.toISOString();
+  const datePart = str.split("T")[0];
+  const [y, m, d] = datePart.split("-");
+  if (!y || !m || !d) return "";
+  return `${d}/${m}/${y}`;
+}
+
+function getMonthIndexFromDate(dateInput: string | Date): number {
+  const str = typeof dateInput === "string" ? dateInput : dateInput.toISOString();
+  const datePart = str.split("T")[0];
+  const parts = datePart.split("-");
+  if (parts.length < 2) return -1;
+  return parseInt(parts[1], 10) - 1;
+}
+
+function EnviosMatrixTab() {
+  const currentYear = new Date().getFullYear();
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+
+  const { data: yearActivities = [], isLoading } = useQuery<MarketingActivity[]>({
+    queryKey: ["/api/marketing/activities/year-matrix", selectedYear],
+    queryFn: async () => {
+      const months = Array.from({ length: 12 }, (_, idx) => idx + 1);
+      const responses = await Promise.all(
+        months.map(async (m) => {
+          const res = await fetch(`/api/marketing/activities/${selectedYear}/${m}`, {
+            credentials: "include",
+          });
+          if (!res.ok) return [];
+          return (await res.json()) as MarketingActivity[];
+        })
+      );
+      return responses.flat();
+    },
+  });
+
+  const matrixRows = (() => {
+    const map = new Map<string, string[][]>();
+
+    const sorted = [...yearActivities].sort((a, b) =>
+      String(a.date).localeCompare(String(b.date))
+    );
+
+    for (const act of sorted) {
+      const desc = (act.description || act.title || "Sem descrição").trim();
+      const monthIdx = getMonthIndexFromDate(act.date);
+      if (monthIdx < 0 || monthIdx > 11) continue;
+
+      const formattedDate = formatDateBrWithoutTz(act.date);
+      if (!formattedDate) continue;
+
+      if (!map.has(desc)) {
+        map.set(
+          desc,
+          Array.from({ length: 12 }, () => [])
+        );
+      }
+
+      const rowMonths = map.get(desc)!;
+      if (!rowMonths[monthIdx].includes(formattedDate)) {
+        rowMonths[monthIdx].push(formattedDate);
+      }
+    }
+
+    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  })();
+
+  const yearsOptions = [currentYear - 1, currentYear, currentYear + 1];
+
+  return (
+    <Card data-testid="panel-tabela-envios">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+        <CardTitle className="text-lg font-semibold">
+          Mapa Anual de Envios — {selectedYear}
+        </CardTitle>
+        <div className="flex items-center gap-2">
+          <Label className="text-sm text-muted-foreground" htmlFor="select-year-matrix">
+            Ano:
+          </Label>
+          <Select
+            value={String(selectedYear)}
+            onValueChange={(val) => setSelectedYear(Number(val))}
+          >
+            <SelectTrigger className="w-28 h-9" id="select-year-matrix">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {yearsOptions.map((yr) => (
+                <SelectItem key={yr} value={String(yr)}>
+                  {yr}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </CardHeader>
+
+      <CardContent className="p-0">
+        <div className="w-full overflow-x-auto border-t">
+          <table className="w-max min-w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b bg-muted/50">
+                <th className="sticky left-0 z-20 w-[260px] min-w-[260px] max-w-[260px] bg-muted px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-foreground border-r shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
+                  Descrição da Atividade
+                </th>
+                {MONTHS_HEADER.map((monthName) => (
+                  <th
+                    key={monthName}
+                    className="w-[145px] min-w-[145px] px-3 py-3 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground border-r last:border-r-0"
+                  >
+                    {monthName}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+
+            <tbody>
+              {isLoading ? (
+                <tr>
+                  <td
+                    colSpan={13}
+                    className="p-8 text-center text-sm text-muted-foreground"
+                  >
+                    Carregando envios do calendário...
+                  </td>
+                </tr>
+              ) : matrixRows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={13}
+                    className="p-8 text-center text-sm text-muted-foreground"
+                  >
+                    Nenhuma atividade cadastrada no calendário para {selectedYear}.
+                  </td>
+                </tr>
+              ) : (
+                matrixRows.map(([description, monthsDates]) => (
+                  <tr
+                    key={description}
+                    className="border-b hover:bg-muted/30 transition-colors"
+                  >
+                    <td className="sticky left-0 z-10 w-[260px] min-w-[260px] max-w-[260px] bg-background px-4 py-3 font-medium text-foreground border-r shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
+                      {description}
+                    </td>
+                    {monthsDates.map((dates, idx) => (
+                      <td
+                        key={idx}
+                        className="w-[145px] min-w-[145px] px-3 py-2.5 text-center align-middle border-r last:border-r-0 font-mono text-xs"
+                      >
+                        {dates.length === 0 ? (
+                          <span className="text-muted-foreground/40">—</span>
+                        ) : (
+                          <div className="flex flex-col items-center gap-1">
+                            {dates.map((dt) => (
+                              <span
+                                key={dt}
+                                className="inline-block rounded bg-primary/10 px-2 py-0.5 font-medium text-primary"
+                              >
+                                {dt}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
