@@ -1280,15 +1280,21 @@ function EnviosMatrixTab() {
       const responses = await Promise.all(
         months.map(async (m) => {
           try {
-            let res = await fetch(`/api/marketing/activities?year=${selectedYear}&month=${m}`, {
+            // 1. Tenta o formato com barra (/api/marketing/activities/2026/10)
+            let res = await fetch(`/api/marketing/activities/${selectedYear}/${m}`, {
               credentials: "include",
             });
-            if (!res.ok) {
-              res = await fetch(`/api/marketing/activities/${selectedYear}/${m}`, {
+            let contentType = res.headers.get("content-type") || "";
+
+            // 2. Se não retornou JSON, tenta com query string (?year=2026&month=10)
+            if (!res.ok || !contentType.includes("application/json")) {
+              res = await fetch(`/api/marketing/activities?year=${selectedYear}&month=${m}`, {
                 credentials: "include",
               });
+              contentType = res.headers.get("content-type") || "";
             }
-            if (!res.ok) return [];
+
+            if (!res.ok || !contentType.includes("application/json")) return [];
             const data = await res.json();
             return Array.isArray(data) ? data : [];
           } catch {
@@ -1304,16 +1310,37 @@ function EnviosMatrixTab() {
     const map = new Map<string, string[][]>();
 
     const sorted = [...yearActivities].sort((a, b) =>
-      String(a.date).localeCompare(String(b.date))
+      String(a.date || "").localeCompare(String(b.date || ""))
     );
 
     for (const act of sorted) {
-      const desc = (act.description || act.title || "Sem descrição").trim();
-      const monthIdx = getMonthIndexFromDate(act.date);
-      if (monthIdx < 0 || monthIdx > 11) continue;
+      const rawDate = act.date || (act as any).scheduledDate || (act as any).createdAt;
+      if (!rawDate) continue;
 
-      const formattedDate = formatDateBrWithoutTz(act.date);
-      if (!formattedDate) continue;
+      const dateStr = typeof rawDate === "string" ? rawDate : new Date(rawDate).toISOString();
+      const cleanDate = dateStr.split("T")[0];
+
+      let yearNum = 0;
+      let monthIdx = -1;
+      let formattedDate = "";
+
+      if (cleanDate.includes("-")) {
+        const [y, m, d] = cleanDate.split("-");
+        yearNum = parseInt(y, 10);
+        monthIdx = parseInt(m, 10) - 1;
+        formattedDate = `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y}`;
+      } else if (cleanDate.includes("/")) {
+        const [d, m, y] = cleanDate.split("/");
+        yearNum = parseInt(y, 10);
+        monthIdx = parseInt(m, 10) - 1;
+        formattedDate = `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y}`;
+      }
+
+      if (yearNum !== selectedYear || monthIdx < 0 || monthIdx > 11 || !formattedDate) {
+        continue;
+      }
+
+      const desc = (act.description || act.title || "Sem descrição").trim();
 
       if (!map.has(desc)) {
         map.set(
