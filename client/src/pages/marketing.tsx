@@ -1293,7 +1293,16 @@ function EnviosMatrixTab() {
   });
 
   const matrixRows = (() => {
-    const map = new Map<string, string[][]>();
+    const normalizeKey = (text: string) =>
+      text
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, " ")
+        .replace(/\bempresas?\b/g, "empresas")
+        .trim();
+
+    const map = new Map<string, { label: string; months: string[][] }>();
 
     const sorted = [...yearActivities].sort((a, b) =>
       String(a.date || "").localeCompare(String(b.date || ""))
@@ -1326,22 +1335,29 @@ function EnviosMatrixTab() {
         continue;
       }
 
-      const desc = (act.description || act.title || "Sem descrição").trim();
+      const rawDesc = (act.description || act.title || "Sem descrição")
+        .replace(/\s+/g, " ")
+        .trim();
+      const key = normalizeKey(rawDesc);
 
-      if (!map.has(desc)) {
-        map.set(
-          desc,
-          Array.from({ length: 12 }, () => [])
-        );
+      if (!map.has(key)) {
+        map.set(key, {
+          label: rawDesc,
+          months: Array.from({ length: 12 }, () => []),
+        });
+      } else if (rawDesc.includes("Empresas") && !map.get(key)!.label.includes("Empresas")) {
+        map.get(key)!.label = rawDesc;
       }
 
-      const rowMonths = map.get(desc)!;
-      if (!rowMonths[monthIdx].includes(formattedDate)) {
-        rowMonths[monthIdx].push(formattedDate);
+      const entry = map.get(key)!;
+      if (!entry.months[monthIdx].includes(formattedDate)) {
+        entry.months[monthIdx].push(formattedDate);
       }
     }
 
-    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    return Array.from(map.values())
+      .sort((a, b) => a.label.localeCompare(b.label))
+      .map((item) => [item.label, item.months] as [string, string[][]]);
   })();
 
   const yearsOptions = [2026, 2027, 2028];
