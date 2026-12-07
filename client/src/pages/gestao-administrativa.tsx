@@ -178,58 +178,68 @@ function GestaoPublicacoes() {
       }
       grouped[key].items.push(auth);
       grouped[key].valorTotal += parseFloat(auth.valorTotal || "0");
-      grouped[key].valorBruto += parseFloat(auth.valorBruto || "0");
-      grouped[key].valorLiquido += parseFloat(auth.valorLiquido || "0");
-      grouped[key].diagramacao += parseFloat(auth.diagramacao || "0");
-      grouped[key].count++;
-    });
-    
-    return Object.values(grouped).sort((a, b) => b.valorTotal - a.valorTotal);
-  }, [filteredData]);
+    grouped[key].valorBruto += getBrutoComDesconto(auth);
+    grouped[key].valorLiquido += parseFloat(auth.valorLiquido || "0");
+    grouped[key].diagramacao += parseFloat(auth.diagramacao || "0");
+    grouped[key].count++;
+  });
+  
+  return Object.values(grouped).sort((a, b) => b.valorTotal - a.valorTotal);
+}, [filteredData]);
 
-  // Consolidado por jornal
-  const consolidadoPorJornal = useMemo(() => {
-    const grouped: Record<string, { 
-      jornal: string; 
-      items: Authorization[]; 
-      valorTotal: number; 
-      valorBruto: number; 
-      valorLiquido: number;
-      count: number;
-    }> = {};
-    
-    filteredData.forEach(auth => {
-      const key = auth.jornal;
-      if (!grouped[key]) {
-        grouped[key] = { 
-          jornal: key, 
-          items: [], 
-          valorTotal: 0, 
-          valorBruto: 0, 
-          valorLiquido: 0,
-          count: 0 
-        };
-      }
-      grouped[key].items.push(auth);
-      grouped[key].valorTotal += parseFloat(auth.valorTotal || "0");
-      grouped[key].valorBruto += parseFloat(auth.valorBruto || "0");
-      grouped[key].valorLiquido += parseFloat(auth.valorLiquido || "0");
-      grouped[key].count++;
-    });
-    
-    return Object.values(grouped).sort((a, b) => b.valorTotal - a.valorTotal);
-  }, [filteredData]);
+// Helper: calcula o Valor Bruto já considerando o desconto concedido pelo jornal
+function getBrutoComDesconto(auth: any) {
+  const brutoTabela = parseFloat(auth.valorBruto || "0");
+  const desconto = parseFloat(auth.desconto || "0");
+  if (desconto > 0 && brutoTabela > 0) {
+    return brutoTabela * (1 - desconto / 100);
+  }
+  return parseFloat(auth.valorTotal || auth.valorBruto || "0");
+}
 
-  // Totais gerais
-  const totais = useMemo(() => {
-    return filteredData.reduce((acc, auth) => ({
-      valorTotal: acc.valorTotal + parseFloat(auth.valorTotal || "0"),
-      valorBruto: acc.valorBruto + parseFloat(auth.valorBruto || "0"),
-      valorLiquido: acc.valorLiquido + parseFloat(auth.valorLiquido || "0"),
-      diagramacao: acc.diagramacao + parseFloat(auth.diagramacao || "0"),
-      count: acc.count + 1,
-    }), { valorTotal: 0, valorBruto: 0, valorLiquido: 0, diagramacao: 0, count: 0 });
-  }, [filteredData]);
+// Consolidado por jornal
+const consolidadoPorJornal = useMemo(() => {
+  const grouped: Record<string, { 
+    jornal: string; 
+    items: Authorization[]; 
+    valorTotal: number; 
+    valorBruto: number; 
+    valorLiquido: number;
+    count: number;
+  }> = {};
+  
+  filteredData.forEach(auth => {
+    const key = auth.jornal;
+    if (!grouped[key]) {
+      grouped[key] = { 
+        jornal: key, 
+        items: [], 
+        valorTotal: 0, 
+        valorBruto: 0, 
+        valorLiquido: 0,
+        count: 0 
+      };
+    }
+    grouped[key].items.push(auth);
+    grouped[key].valorTotal += parseFloat(auth.valorTotal || "0");
+    grouped[key].valorBruto += getBrutoComDesconto(auth);
+    grouped[key].valorLiquido += parseFloat(auth.valorLiquido || "0");
+    grouped[key].count++;
+  });
+  
+  return Object.values(grouped).sort((a, b) => b.valorTotal - a.valorTotal);
+}, [filteredData]);
+
+// Totais gerais
+const totais = useMemo(() => {
+  return filteredData.reduce((acc, auth) => ({
+    valorTotal: acc.valorTotal + parseFloat(auth.valorTotal || "0"),
+    valorBruto: acc.valorBruto + getBrutoComDesconto(auth),
+    valorLiquido: acc.valorLiquido + parseFloat(auth.valorLiquido || "0"),
+    diagramacao: acc.diagramacao + parseFloat(auth.diagramacao || "0"),
+    count: acc.count + 1,
+  }), { valorTotal: 0, valorBruto: 0, valorLiquido: 0, diagramacao: 0, count: 0 });
+}, [filteredData]);
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
@@ -277,7 +287,7 @@ function GestaoPublicacoes() {
       auth.numInsercoes,
       auth.desconto || "0",
       auth.valorTotal,
-      auth.valorBruto,
+      getBrutoComDesconto(auth).toFixed(2),
       auth.valorLiquido,
       auth.diagramacao || "0"
     ]);
@@ -608,7 +618,7 @@ function GestaoPublicacoes() {
                           <TableCell className="text-center">{auth.numInsercoes}</TableCell>
                           <TableCell className="text-center">{auth.desconto || "0"}%</TableCell>
                           <TableCell className="text-right font-semibold">{formatCurrency(parseFloat(auth.valorTotal || "0"))}</TableCell>
-                          <TableCell className="text-right">{formatCurrency(parseFloat(auth.valorBruto || "0"))}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(getBrutoComDesconto(auth))}</TableCell>
                           <TableCell className="text-right">{formatCurrency(parseFloat(auth.valorLiquido || "0"))}</TableCell>
                           <TableCell className="text-right">{formatCurrency(parseFloat(auth.diagramacao || "0"))}</TableCell>
                         </TableRow>
