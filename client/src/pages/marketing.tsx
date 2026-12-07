@@ -1721,7 +1721,7 @@ function EmailLembrancaTab() {
         <div className="relative max-w-md">
           <Search className="h-4 w-4 absolute left-3 top-3 text-muted-foreground" />
           <Input
-            placeholder="Buscar por empresa, contato ou e-mail..."
+            placeholder="Buscar por empresa ou e-mail..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-9"
@@ -1744,10 +1744,7 @@ function EmailLembrancaTab() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Empresa</TableHead>
-                  <TableHead>Contato</TableHead>
                   <TableHead>E-mail</TableHead>
-                  <TableHead>Histórico</TableHead>
-                  <TableHead>Dias sem contato</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
@@ -1755,7 +1752,6 @@ function EmailLembrancaTab() {
                 {filteredList.map((item) => (
                   <TableRow key={item.key}>
                     <TableCell className="font-medium">{item.empresa}</TableCell>
-                    <TableCell>{item.contato}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <span>{item.email}</span>
@@ -1771,15 +1767,6 @@ function EmailLembrancaTab() {
                           </Button>
                         )}
                       </div>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {item.totalOrcamentos} orçamento(s) •{" "}
-                      {item.temAprovado ? "Com aprovação" : "Não aprovado"}
-                    </TableCell>
-                    <TableCell>
-                      <span className="font-semibold text-amber-600">
-                        {item.diffDays} dias
-                      </span>
                     </TableCell>
                     <TableCell className="text-right">
                       {!showDiscarded ? (
