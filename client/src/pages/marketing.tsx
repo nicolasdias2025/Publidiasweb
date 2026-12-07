@@ -1827,5 +1827,3 @@ function EmailLembrancaTab() {
     </Card>
   );
 }
-  );
-}
