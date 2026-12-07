@@ -53,13 +53,17 @@ import {
   Pencil,
   Mail,
   TrendingUp,
-  AlertCircle
+  AlertCircle,
+  Copy,
+  CheckCircle2,
+  XCircle,
+  RotateCcw
 } from "lucide-react";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isSameMonth, isSameDay, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { MarketingActivity, MarketingContent, MarketingMetric } from "@shared/schema";
 
-type TabType = "calendario" | "conteudo" | "dados";
+type TabType = "calendario" | "conteudo" | "dados" | "lembranca";
 
 const PLATFORMS = ["Brevo", "Mailchimp", "GetResponse", "Systeme", "ActiveCampaign"];
 const CONTENT_TYPES = ["Texto", "Email", "LandingPage"];
@@ -103,11 +107,20 @@ export default function Marketing() {
           <BarChart3 className="h-4 w-4 mr-2" />
           Tabela de Envios
         </Button>
+        <Button
+          variant={activeTab === "lembranca" ? "default" : "outline"}
+          onClick={() => setActiveTab("lembranca")}
+          data-testid="tab-lembranca"
+        >
+          <Mail className="h-4 w-4 mr-2" />
+          E-mail Lembrança
+        </Button>
       </div>
 
       {activeTab === "calendario" && <CalendarTab />}
       {activeTab === "conteudo" && <ContentTab />}
       {activeTab === "dados" && <EnviosMatrixTab />}
+      {activeTab === "lembranca" && <EmailLembrancaTab />}
     </div>
   );
 }
@@ -1466,5 +1479,350 @@ function EnviosMatrixTab() {
         </div>
       </CardContent>
     </Card>
+    function EmailLembrancaTab() {
+  const { toast } = useToast();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showDiscarded, setShowDiscarded] = useState(false);
+
+  // Persiste os controles de envio (reinicia 60 dias) e descartes por e-mail
+  const [reminderState, setReminderState] = useState<
+    Record<string, { lastSentAt?: string; discarded?: boolean }>
+  >(() => {
+    try {
+      const saved = localStorage.getItem("publidias_email_lembranca_v1");
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const saveReminderState = (
+    next: Record<string, { lastSentAt?: string; discarded?: boolean }>
+  ) => {
+    setReminderState(next);
+    try {
+      localStorage.setItem("publidias_email_lembranca_v1", JSON.stringify(next));
+    } catch {}
+  };
+
+  // Busca TODOS os orçamentos (aprovados e não aprovados) e clientes (para pegar nome do contato)
+  const { data: budgets = [], isLoading: loadingBudgets } = useQuery<any[]>({
+    queryKey: ["/api/budgets"],
+  });
+
+  const { data: clients = [] } = useQuery<any[]>({
+    queryKey: ["/api/clients"],
+  });
+
+  // Consolida contatos únicos por e-mail/empresa a partir de TODOS os orçamentos
+  const consolidatedContacts = (() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        empresa: string;
+        contato: string;
+        email: string;
+        ultimoOrcamento: Date;
+        totalOrcamentos: number;
+        temAprovado: boolean;
+      }
+    >();
+
+    // Mapa auxiliar de clientes para buscar nome do contato caso exista no cadastro
+    const clientByEmail = new Map<string, any>();
+    const clientByName = new Map<string, any>();
+    clients.forEach((c: any) => {
+      if (c.email) clientByEmail.set(String(c.email).trim().toLowerCase(), c);
+      if (c.nome || c.razaoSocial || c.name) {
+        const n = String(c.nome || c.razaoSocial || c.name).trim().toLowerCase();
+        clientByName.set(n, c);
+      }
+    });
+
+    budgets.forEach((b: any) => {
+      const rawEmail = String(b.clientEmail || "").trim().toLowerCase();
+      const rawEmpresa = String(b.clientName || "").trim();
+      if (!rawEmail && !rawEmpresa) return;
+
+      const key = rawEmail || rawEmpresa.toLowerCase();
+      const created = b.createdAt ? new Date(b.createdAt) : new Date();
+      const statusStr = String(b.status || "").toLowerCase();
+      const isAprovado =
+        statusStr.includes("aprov") || statusStr.includes("autoriz") || statusStr === "approved";
+
+      const matchedClient =
+        (rawEmail && clientByEmail.get(rawEmail)) ||
+        clientByName.get(rawEmpresa.toLowerCase());
+
+      const contatoNome =
+        b.contactName ||
+        b.contato ||
+        matchedClient?.contato ||
+        matchedClient?.contactName ||
+        matchedClient?.responsavel ||
+        "—";
+
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, {
+          key,
+          empresa: rawEmpresa || "—",
+          contato: contatoNome,
+          email: rawEmail || "—",
+          ultimoOrcamento: created,
+          totalOrcamentos: 1,
+          temAprovado: isAprovado,
+        });
+      } else {
+        existing.totalOrcamentos += 1;
+        if (isAprovado) existing.temAprovado = true;
+        if (created > existing.ultimoOrcamento) {
+          existing.ultimoOrcamento = created;
+          if (rawEmpresa) existing.empresa = rawEmpresa;
+        }
+        if (existing.contato === "—" && contatoNome !== "—") {
+          existing.contato = contatoNome;
+        }
+      }
+    });
+
+    const now = new Date();
+    const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
+
+    return Array.from(map.values())
+      .map((item) => {
+        const state = reminderState[item.key] || {};
+        const baseDate = state.lastSentAt
+          ? new Date(state.lastSentAt)
+          : item.ultimoOrcamento;
+        const diffDays = Math.floor(
+          (now.getTime() - baseDate.getTime()) / (1000 * 60 * 60 * 24)
+        );
+        const isDue = now.getTime() - baseDate.getTime() >= SIXTY_DAYS_MS;
+
+        return {
+          ...item,
+          baseDate,
+          diffDays,
+          isDue,
+          discarded: Boolean(state.discarded),
+        };
+      })
+      .sort((a, b) => b.diffDays - a.diffDays);
+  })();
+
+  const filteredList = consolidatedContacts.filter((item) => {
+    if (showDiscarded) {
+      if (!item.discarded) return false;
+    } else {
+      if (item.discarded || !item.isDue) return false;
+    }
+
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      item.empresa.toLowerCase().includes(q) ||
+      item.contato.toLowerCase().includes(q) ||
+      item.email.toLowerCase().includes(q)
+    );
+  });
+
+  const handleCopyEmail = (email: string) => {
+    if (!email || email === "—") return;
+    navigator.clipboard.writeText(email);
+    toast({
+      title: "E-mail copiado!",
+      description: `${email} copiado para a área de transferência.`,
+    });
+  };
+
+  const handleMarkSent = (key: string, empresa: string) => {
+    saveReminderState({
+      ...reminderState,
+      [key]: {
+        ...reminderState[key],
+        lastSentAt: new Date().toISOString(),
+        discarded: false,
+      },
+    });
+    toast({
+      title: "Lembrete registrado",
+      description: `${empresa} voltará a aparecer daqui a 60 dias.`,
+    });
+  };
+
+  const handleDiscard = (key: string, empresa: string) => {
+    saveReminderState({
+      ...reminderState,
+      [key]: {
+        ...reminderState[key],
+        discarded: true,
+      },
+    });
+    toast({
+      title: "Ação descartada",
+      description: `${empresa} foi removido da lista de e-mails de lembrança.`,
+    });
+  };
+
+  const handleRestore = (key: string, empresa: string) => {
+    saveReminderState({
+      ...reminderState,
+      [key]: {
+        ...reminderState[key],
+        discarded: false,
+      },
+    });
+    toast({
+      title: "Contato reativado",
+      description: `${empresa} voltou para o ciclo de 60 dias.`,
+    });
+  };
+
+  const dueCount = consolidatedContacts.filter((c) => !c.discarded && c.isDue).length;
+  const discardedCount = consolidatedContacts.filter((c) => c.discarded).length;
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-4">
+        <div>
+          <CardTitle className="flex items-center gap-2">
+            <Mail className="h-5 w-5" />
+            E-mail Lembrança (Ciclo de 60 dias)
+          </CardTitle>
+          <p className="text-sm text-muted-foreground mt-1">
+            Empresas que solicitaram orçamentos (aprovados ou não) há 60 dias ou mais para contato de relacionamento.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant={!showDiscarded ? "default" : "outline"}
+            size="sm"
+            onClick={() => setShowDiscarded(false)}
+          >
+            Pendentes ({dueCount})
+          </Button>
+          <Button
+            variant={showDiscarded ? "default" : "outline"}
+            size="sm"
+            onClick={() => setShowDiscarded(true)}
+          >
+            Descartados ({discardedCount})
+          </Button>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        <div className="relative max-w-md">
+          <Search className="h-4 w-4 absolute left-3 top-3 text-muted-foreground" />
+          <Input
+            placeholder="Buscar por empresa, contato ou e-mail..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+
+        {loadingBudgets ? (
+          <p className="text-sm text-muted-foreground py-8 text-center">
+            Carregando orçamentos...
+          </p>
+        ) : filteredList.length === 0 ? (
+          <div className="text-center py-10 text-muted-foreground border rounded-lg">
+            {showDiscarded
+              ? "Nenhum contato descartado."
+              : "Nenhum contato completou 60 dias pendente de e-mail lembrança no momento."}
+          </div>
+        ) : (
+          <div className="border rounded-lg overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Empresa</TableHead>
+                  <TableHead>Contato</TableHead>
+                  <TableHead>E-mail</TableHead>
+                  <TableHead>Histórico</TableHead>
+                  <TableHead>Dias sem contato</TableHead>
+                  <TableHead className="text-right">Ações</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredList.map((item) => (
+                  <TableRow key={item.key}>
+                    <TableCell className="font-medium">{item.empresa}</TableCell>
+                    <TableCell>{item.contato}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span>{item.email}</span>
+                        {item.email !== "—" && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            title="Copiar e-mail"
+                            onClick={() => handleCopyEmail(item.email)}
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {item.totalOrcamentos} orçamento(s) •{" "}
+                      {item.temAprovado ? "Com aprovação" : "Não aprovado"}
+                    </TableCell>
+                    <TableCell>
+                      <span className="font-semibold text-amber-600">
+                        {item.diffDays} dias
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {!showDiscarded ? (
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="gap-1 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                            onClick={() => handleMarkSent(item.key, item.empresa)}
+                            title="Marca como enviado e agenda o próximo lembrete para daqui a 60 dias"
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                            Enviado (+60d)
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="gap-1 text-destructive hover:bg-destructive/10"
+                            onClick={() => handleDiscard(item.key, item.empresa)}
+                            title="Descarta este contato para não enviar e-mail de lembrança"
+                          >
+                            <XCircle className="h-4 w-4" />
+                            Descartar
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-1"
+                          onClick={() => handleRestore(item.key, item.empresa)}
+                        >
+                          <RotateCcw className="h-4 w-4" />
+                          Reativar
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
   );
 }
