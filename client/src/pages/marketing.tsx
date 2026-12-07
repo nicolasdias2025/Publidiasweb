@@ -1591,7 +1591,7 @@ function EmailLembrancaTab() {
     });
 
     const now = new Date();
-    const SIXTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+    const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
 
     return Array.from(map.values())
       .map((item) => {
