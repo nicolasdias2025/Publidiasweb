@@ -1692,7 +1692,7 @@ function EmailLembrancaTab() {
         <div>
           <CardTitle className="flex items-center gap-2">
             <Mail className="h-5 w-5" />
-            E-mail Lembrança (Ciclo de 60 dias)
+            E-mail Lembrança
           </CardTitle>
           <p className="text-sm text-muted-foreground mt-1">
             Empresas que solicitaram orçamentos (aprovados ou não) há 60 dias ou mais para contato de relacionamento.
