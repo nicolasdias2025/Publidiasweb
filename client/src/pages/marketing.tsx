@@ -1779,7 +1779,7 @@ function EmailLembrancaTab() {
                             title="Marca como enviado e agenda o próximo lembrete para daqui a 60 dias"
                           >
                             <CheckCircle2 className="h-4 w-4" />
-                            Enviado (+60d)
+                            Enviado
                           </Button>
                           <Button
                             size="sm"
