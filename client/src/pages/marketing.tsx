@@ -1478,8 +1478,11 @@ function EnviosMatrixTab() {
           </table>
         </div>
       </CardContent>
-    </Card>
-    function EmailLembrancaTab() {
+  </Card>
+  );
+}
+
+function EmailLembrancaTab() {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [showDiscarded, setShowDiscarded] = useState(false);
