@@ -58,34 +58,38 @@ function GestaoPublicacoes() {
   const filteredData = useMemo(() => {
     let filtered = [...authorizations];
     
-    // Helper: converte (ano, mes, diasPublicacao) da autorização em datas reais
+   // Helper: converte (ano, mes, diasPublicacao) da autorização em datas reais
     const getPublicationDates = (a: any): Date[] => {
-      const year = parseInt(String(a.ano || ""), 10);
+      const year = parseInt(String(a.ano || "").replace(/\D/g, ""), 10);
       if (!year) return [];
 
       const monthMap: Record<string, number> = {
-        janeiro: 0, "1": 0, "01": 0,
-        fevereiro: 1, "2": 1, "02": 1,
-        marco: 2, "março": 2, "3": 2, "03": 2,
-        abril: 3, "4": 3, "04": 3,
-        maio: 4, "5": 4, "05": 4,
-        junho: 5, "6": 5, "06": 5,
-        julho: 6, "7": 6, "07": 6,
-        agosto: 7, "8": 7, "08": 7,
-        setembro: 8, "9": 8, "09": 8,
-        outubro: 9, "10": 9,
-        novembro: 10, "11": 10,
-        dezembro: 11, "12": 11,
+        janeiro: 0, jan: 0, "1": 0, "01": 0,
+        fevereiro: 1, fev: 1, "2": 1, "02": 1,
+        marco: 2, "março": 2, mar: 2, "3": 2, "03": 2,
+        abril: 3, abr: 3, "4": 3, "04": 3,
+        maio: 4, mai: 4, "5": 4, "05": 4,
+        junho: 5, jun: 5, "6": 5, "06": 5,
+        julho: 6, jul: 6, "7": 6, "07": 6,
+        agosto: 7, ago: 7, "8": 7, "08": 7,
+        setembro: 8, set: 8, "9": 8, "09": 8,
+        outubro: 9, out: 9, "10": 9,
+        novembro: 10, nov: 10, "11": 10,
+        dezembro: 11, dez: 11, "12": 11,
       };
 
       const mesKey = String(a.mes || "").trim().toLowerCase();
       const monthIndex = monthMap[mesKey];
       if (monthIndex === undefined) return [];
 
-      const days = String(a.diasPublicacao || "")
-        .split(/[,;\s/-]+/)
+      // Extrai todos os números de dias (funciona para "07, 15", "07/12", '["07"]', etc.)
+      const rawDays = Array.isArray(a.diasPublicacao)
+        ? a.diasPublicacao.join(",")
+        : String(a.diasPublicacao || "");
+
+      const days = (rawDays.match(/\d+/g) || [])
         .map((d) => parseInt(d, 10))
-        .filter((d) => !isNaN(d) && d >= 1 && d <= 31);
+        .filter((d) => d >= 1 && d <= 31);
 
       if (days.length === 0) {
         return [new Date(year, monthIndex, 1, 12, 0, 0)];
@@ -94,30 +98,8 @@ function GestaoPublicacoes() {
       return days.map((day) => new Date(year, monthIndex, day, 12, 0, 0));
     };
 
-    // Filtro por período (baseado nas datas da publicação preenchidas na autorização)
-    const now = new Date();
-    if (appliedFilters.periodo === "hoje") {
-      filtered = filtered.filter((a) => {
-        const pubDates = getPublicationDates(a);
-        return pubDates.some((d) => d.toDateString() === now.toDateString());
-      });
-    } else if (appliedFilters.periodo === "semana") {
-      const weekAgo = new Date(now);
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      weekAgo.setHours(0, 0, 0, 0);
-      filtered = filtered.filter((a) => {
-        const pubDates = getPublicationDates(a);
-        return pubDates.some((d) => d >= weekAgo && d <= now);
-      });
-    } else if (appliedFilters.periodo === "mes") {
-      const monthAgo = new Date(now);
-      monthAgo.setMonth(monthAgo.getMonth() - 1);
-      monthAgo.setHours(0, 0, 0, 0);
-      filtered = filtered.filter((a) => {
-        const pubDates = getPublicationDates(a);
-        return pubDates.some((d) => d >= monthAgo && d <= now);
-      });
-    } else if (appliedFilters.periodo === "personalizado" && (appliedFilters.dataInicio || appliedFilters.dataFim)) {
+    // Filtro por Data da Publicação (Calendário)
+    if (appliedFilters.dataInicio || appliedFilters.dataFim) {
       const inicio = appliedFilters.dataInicio
         ? new Date(`${appliedFilters.dataInicio}T00:00:00`)
         : new Date(2000, 0, 1);
@@ -271,7 +253,7 @@ function GestaoPublicacoes() {
 
   const clearFilters = () => {
     const defaultFilters: FilterState = { 
-      periodo: "mes", 
+      periodo: "todos", 
       dataInicio: "", 
       dataFim: "", 
       cliente: "", 
@@ -382,32 +364,7 @@ function GestaoPublicacoes() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-            <div className="space-y-2">
-              <Label>Período</Label>
-              <Select
-                value={filters.periodo}
-                onValueChange={(v) =>
-                  setFilters((f) => ({
-                    ...f,
-                    periodo: v,
-                    ...(v !== "personalizado" ? { dataInicio: "", dataFim: "" } : {}),
-                  }))
-                }
-              >
-                <SelectTrigger data-testid="select-periodo">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todos">Todos os Períodos</SelectItem>
-                  <SelectItem value="hoje">Hoje</SelectItem>
-                  <SelectItem value="semana">Última Semana</SelectItem>
-                  <SelectItem value="mes">Último Mês</SelectItem>
-                  <SelectItem value="personalizado">Data no Calendário</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="space-y-2">
               <Label>Data Publicação (De)</Label>
               <Input
@@ -416,7 +373,6 @@ function GestaoPublicacoes() {
                 onChange={(e) =>
                   setFilters((f) => ({
                     ...f,
-                    periodo: "personalizado",
                     dataInicio: e.target.value,
                   }))
                 }
@@ -432,7 +388,6 @@ function GestaoPublicacoes() {
                 onChange={(e) =>
                   setFilters((f) => ({
                     ...f,
-                    periodo: "personalizado",
                     dataFim: e.target.value,
                   }))
                 }
