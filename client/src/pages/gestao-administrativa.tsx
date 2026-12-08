@@ -698,17 +698,18 @@ function GestaoFaturamento() {
   const filteredInvoices = useMemo(() => {
     let filtered = [...invoices];
 
-    // Filtro por data de emissão (início)
+   // Filtro por data de emissão (início)
     if (appliedFilters.dataEmissaoInicio) {
-      const inicio = new Date(appliedFilters.dataEmissaoInicio);
-      filtered = filtered.filter(inv => new Date(inv.emissionDate) >= inicio);
+      filtered = filtered.filter(
+        (inv) => String(inv.emissionDate || "").slice(0, 10) >= appliedFilters.dataEmissaoInicio
+      );
     }
 
     // Filtro por data de emissão (fim)
     if (appliedFilters.dataEmissaoFim) {
-      const fim = new Date(appliedFilters.dataEmissaoFim);
-      fim.setHours(23, 59, 59, 999);
-      filtered = filtered.filter(inv => new Date(inv.emissionDate) <= fim);
+      filtered = filtered.filter(
+        (inv) => String(inv.emissionDate || "").slice(0, 10) <= appliedFilters.dataEmissaoFim
+      );
     }
 
     // Filtro por cliente
@@ -1001,7 +1002,11 @@ function GestaoFaturamento() {
                     <TableCell className="text-right font-mono">
                       {formatCurrency(invoice.value)}
                     </TableCell>
-                    <TableCell>{formatDate(invoice.emissionDate)}</TableCell>
+                   <TableCell>
+                      {invoice.emissionDate
+                        ? String(invoice.emissionDate).slice(0, 10).split("-").reverse().join("/")
+                        : "-"}
+                    </TableCell>
                     <TableCell>{formatDate(invoice.dueDate)}</TableCell>
                     <TableCell>
                       {invoice.paymentDate ? formatDate(invoice.paymentDate) : "-"}
