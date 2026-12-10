@@ -995,14 +995,31 @@ export default function Orcamentos() {
                         >
                           <Eye className="h-4 w-4" />
                         </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          onClick={() => loadBudgetForEdit(budget)}
-                          data-testid={`button-edit-${budget.id}`}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
+                  {!budget.approved && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Aprovar orçamento"
+                      onClick={() =>
+                        updateMutation.mutate({
+                          id: budget.id,
+                          data: { approved: true, rejected: false },
+                        })
+                      }
+                      disabled={updateMutation.isPending}
+                      data-testid={`button-approve-${budget.id}`}
+                    >
+                      <CheckCircle2 className="h-4 w-4 text-chart-2" />
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => loadBudgetForEdit(budget)}
+                    data-testid={`button-edit-${budget.id}`}
+                  >
+                    <Edit className="h-4 w-4" />
+                  </Button>
                         <Button 
                           variant="ghost" 
                           size="icon" 
